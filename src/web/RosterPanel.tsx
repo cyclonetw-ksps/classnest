@@ -204,8 +204,9 @@ export function StudentsPanel({ state, act }: { state: ClassState; act: Act }) {
               <fieldset class="field pet-reset">
                 <legend>寵物</legend>
                 {draft.resetPet ? (
+                  <>
+                  <p class="meta">重設後寵物和名字都會清掉，學生下次登入要重新選一隻（成長看累積分，分數不會少）。</p>
                   <div class="form-actions spread">
-                    <p class="meta">重設後寵物和名字都會清掉，學生下次登入要重新選一隻（成長看累積分，分數不會少）。</p>
                     <button type="button" class="btn" onClick={() => setDraft({ ...draft, resetPet: false })}>
                       取消
                     </button>
@@ -219,6 +220,7 @@ export function StudentsPanel({ state, act }: { state: ClassState; act: Act }) {
                       確定重設寵物
                     </button>
                   </div>
+                  </>
                 ) : (
                   <div class="form-actions spread">
                     <p class="meta">
