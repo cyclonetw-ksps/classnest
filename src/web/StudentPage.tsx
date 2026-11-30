@@ -25,7 +25,7 @@ const paperStyle = (color: number) => {
 function Avatar({ name, color, size, pet }: { name: string; color: number; size?: "big"; pet?: Kid["pet"] }) {
   return (
     <span class={`avatar${size ? ` ${size}` : ""}${pet ? " has-pet" : ""}`} style={paperStyle(color)} aria-hidden="true">
-      {pet ? <PetPicture species={pet.species} stage={pet.stage} mood={pet.mood} /> : (Array.from(name)[0] ?? "")}
+      {pet ? <PetPicture species={pet.species} stage={pet.stage} mood={pet.mood} framing="head" /> : (Array.from(name)[0] ?? "")}
     </span>
   );
 }
@@ -412,6 +412,7 @@ function PetCard({ pet, onReload }: { pet: NonNullable<StudentView["pet"]>; onRe
 
   return (
     <section class="pet-card" aria-labelledby="pet-name-title">
+      <span class="pin card-pin" aria-hidden="true" />
       <button class="pet-stage" onClick={pat} aria-label={`摸摸 ${pet.name}`}>
         <span key={said?.n ?? 0} class={`pet-body${said ? " patted" : ""}`}>
           <PetPicture species={pet.species} stage={pet.stage} mood={pet.mood} label={label} />

@@ -19,6 +19,24 @@ import { Bell, BellOff, Expand, Pause, Play, Restart, Shrink, Stop } from "./ico
 const PRESETS = [1, 3, 5, 10, 15, 20, 30];
 const TICKS = Array.from({ length: 12 }, (_, i) => i * 30);
 
+// 寵物在舞台上的寬度：試每一種欄數，取「寬度放得下、高度也放得下」裡最大的那個。
+// share 是寵物這一塊可以用舞台高度的幾成；名字高度另外扣掉。最小 48px、最大 224px
+function petLayout(n: number, stage: { w: number; h: number }, share: number, big: boolean): number {
+  if (!n || !stage.w || !stage.h) return 80;
+  const W = stage.w * 0.88;
+  const H = stage.h * share;
+  const gapX = stage.w * (big ? 0.03 : 0.024);
+  const gapY = stage.h * (big ? 0.03 : 0.006);
+  const name = Math.max(17.6, Math.min(stage.w * (big ? 0.026 : 0.02), stage.h * (big ? 0.042 : 0.032))) * 1.3 + 2;
+  let best = 0;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const w = Math.min((W - (cols - 1) * gapX) / cols, (H - (rows - 1) * gapY) / rows - name);
+    best = Math.max(best, w);
+  }
+  return Math.round(Math.min(224, Math.max(48, best)));
+}
+
 // 毫秒時間 → 「08:52」（這台裝置的時區）
 function clockOf(ms: number): string {
   const d = new Date(ms);
@@ -73,6 +91,7 @@ export function ScreenPanel({ hidden, state }: { hidden: boolean; state: ClassSt
   const [petGroup, setPetGroup] = useState("auto");
   const [hops, setHops] = useState<Set<string>>(new Set());
   const lastTotals = useRef<Map<string, number> | null>(null);
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
   const [checkinError, setCheckinError] = useState("");
   const chimedFor = useRef<number | null>(null);
   const mutedRef = useRef(muted);
@@ -229,6 +248,15 @@ export function ScreenPanel({ hidden, state }: { hidden: boolean; state: ClassSt
     }
   }
 
+  // 舞台的實際大小（寵物要依它排版）
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setStageSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     const onChange = () => setFull(!!stageRef.current && document.fullscreenElement === stageRef.current);
     document.addEventListener("fullscreenchange", onChange);
@@ -350,9 +378,11 @@ export function ScreenPanel({ hidden, state }: { hidden: boolean; state: ClassSt
   const petGroupId = petGroup === "auto" ? lessonGroup : petGroup || null;
   const shownPets = petGroupId ? pets.filter((p) => p.groupIds.includes(petGroupId)) : [];
   const showPets = !checkinOpen && shownPets.length > 0;
-  // 沒在計時時，舞台讓給寵物，不放空鐘面
+  // 沒在計時時，舞台讓給寵物，不放空鐘面；計時中寵物多時鐘面縮小，讓寵物名字讀得到
   const petsOnly = showPets && idle;
-  const stageClass = ["stage", checkinOpen && "checking", checkinOnly && "checkin-only", showPets && "with-pets", petsOnly && "pets-only", !scheduling && done && "done", !scheduling && run?.paused != null && "paused", idle && "idle", scheduling && "bell"].filter(Boolean).join(" ");
+  const manyPets = showPets && !petsOnly && shownPets.length > 8;
+  const petWidth = petLayout(shownPets.length, stageSize, petsOnly ? 0.66 : manyPets ? 0.34 : 0.22, petsOnly);
+  const stageClass = ["stage", checkinOpen && "checking", checkinOnly && "checkin-only", showPets && "with-pets", petsOnly && "pets-only", manyPets && "many-pets", !scheduling && done && "done", !scheduling && run?.paused != null && "paused", idle && "idle", scheduling && "bell"].filter(Boolean).join(" ");
   const label = checkinOnly ? "簽到" : petsOnly ? `${groupName(petGroupId)}的寵物` : bell ? bellLabel(bell, known) : run ? run.label : "還沒開始計時";
 
   return (
@@ -629,12 +659,7 @@ export function ScreenPanel({ hidden, state }: { hidden: boolean; state: ClassSt
               <ul
                 class="stage-pets"
                 aria-label={`${groupName(petGroupId)}的寵物`}
-                style={(() => {
-                  // 依隻數排成幾欄幾列，寵物大小跟著縮放，不會撐出舞台
-                  const n = shownPets.length;
-                  const cols = petsOnly ? Math.min(n, Math.ceil(Math.sqrt(n * 2.4))) : Math.min(n, 10);
-                  return { "--cols": String(cols), "--rows": String(Math.ceil(n / cols)) };
-                })()}
+                style={{ "--pet-w": `${petWidth}px` }}
               >
                 {shownPets.map((p) => (
                   <li key={p.id} class={hops.has(p.id) ? "hop" : ""}>

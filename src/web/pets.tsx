@@ -5,6 +5,8 @@ import type { Mood, Species, Stage } from "../shared/pet";
 import { PET_IMAGES, petImageKey } from "./pet-art";
 
 const INK = "#1d2a30";
+// 孵出來後各階的身體半徑（蛋另外畫）
+const RADIUS = [0, 25, 29, 32] as const;
 const line = { stroke: INK, "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" } as const;
 
 const COLORS: Record<Species, { body: string; accent: string; belly: string }> = {
@@ -110,7 +112,7 @@ function Placeholder({ species, stage, mood }: { species: Species; stage: Stage;
       </>
     );
   // 孵出來：越大身體越大；少年多一條尾巴，成年再多一條圍巾
-  const r = [0, 25, 29, 32][stage];
+  const r = RADIUS[stage];
   const cy = 92 - r * 1.05;
   return (
     <>
@@ -136,11 +138,21 @@ function Placeholder({ species, stage, mood }: { species: Species; stage: Stage;
   );
 }
 
-export function PetPicture({ species, stage, mood, label }: { species: Species; stage: Stage; mood: Mood; label?: string }) {
+// 頭像用的取景：只取頭部（含耳朵、角），蛋置中；整隻的圖用 0 0 100 100
+function headBox(species: Species, stage: Stage): string {
+  if (stage === 0) return "25 45 50 50";
+  const r = RADIUS[stage];
+  const cy = 92 - r * 1.05;
+  const top = species === "rabbit" ? 1.85 : 1.5;
+  const size = r * (species === "rabbit" ? 2.95 : 2.7);
+  return `${50 - size / 2} ${cy - r * top} ${size} ${size}`;
+}
+
+export function PetPicture({ species, stage, mood, label, framing = "full" }: { species: Species; stage: Stage; mood: Mood; label?: string; framing?: "full" | "head" }) {
   const src = PET_IMAGES[petImageKey(species, stage, mood)];
-  if (src) return <img class="pet-pic" src={src} alt={label ?? ""} />;
+  if (src) return <img class={`pet-pic ${framing}`} src={src} alt={label ?? ""} />;
   return (
-    <svg class="pet-pic" viewBox="0 0 100 100" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : "true"} focusable="false">
+    <svg class={`pet-pic ${framing}`} viewBox={framing === "head" ? headBox(species, stage) : "0 0 100 100"} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : "true"} focusable="false">
       <Placeholder species={species} stage={stage} mood={mood} />
     </svg>
   );
