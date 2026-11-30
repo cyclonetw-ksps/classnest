@@ -1,4 +1,5 @@
 // 前後端共用的資料形狀。伺服器回應一律是這些型別。
+import type { Mood, PetSettings, Species, Stage } from "./pet";
 
 export interface PublicConfig {
   title: string;
@@ -49,6 +50,24 @@ export interface Student {
   rewards: StudentReward[];
   // 老師是否已經產生圖卡密碼（密碼本身只在「印圖卡密碼」時才給）
   hasCards: boolean;
+  // 學生選的寵物（還沒選是 null）
+  pet: { species: Species; name: string } | null;
+}
+
+// 一隻寵物現在的樣子：階段看累積分、心情看最近 7 天得分；toNext 是離下一階還差幾分（成年是 null）
+export interface PetView {
+  species: Species;
+  name: string;
+  stage: Stage;
+  mood: Mood;
+  toNext: number | null;
+}
+
+// 大螢幕用：寵物與所屬組別；total 只用來偵測加分（畫面不顯示），沒有學生名字
+export interface ScreenPet extends PetView {
+  id: string;
+  groupIds: string[];
+  total: number;
 }
 
 // 學生平板：老師在那台平板上設定，只有學生平板能列出名單、讓學生用圖卡登入。
@@ -77,7 +96,8 @@ export interface KioskRoster {
   title: string;
   mode: DeviceMode;
   groups: { id: string; name: string; color: number }[];
-  students: { id: string; displayName: string; groupIds: string[]; ready: boolean }[];
+  // pet：選人頁的頭像用寵物（還沒選是 null，退回名字第一個字）
+  students: { id: string; displayName: string; groupIds: string[]; ready: boolean; pet: { species: Species; stage: Stage; mood: Mood } | null }[];
 }
 
 // 學生登入後看到的自己：分數、獎勵進度、所屬組最近一次已發送的聯絡簿與給自己的加註
@@ -91,6 +111,8 @@ export interface StudentView {
   diary: { date: string; groupId: string; groupName: string; color: number; homework: string; bring: string; note: string; myNote: string }[];
   // 簽到：老師開放中才能簽；checkedIn 是這一次開放有沒有簽過
   checkin: { open: boolean; closesAt: number | null; checkedIn: boolean };
+  // 自己的寵物（還沒選是 null）
+  pet: PetView | null;
 }
 
 // 簽到：老師按「開放簽到」開一段時間，時間到自動關閉。window 是目前或最近一次（12 小時內）的開放，
@@ -236,6 +258,7 @@ export interface ClassState {
   slots: Slot[];
   devices: Device[];
   checkin: CheckinView;
+  petSettings: PetSettings;
 }
 
 // 分享頁看到的內容：只有分享的面板與組別名稱，沒有任何學生資料，也不顯示是誰貼的

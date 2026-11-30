@@ -16,6 +16,7 @@ import { BoardStore, type AgentIdentity } from "./boards";
 import { CheckinStore } from "./checkin";
 import { DiaryStore, lessonsOnFrom } from "./diary";
 import { KioskStore, type DeviceAuth } from "./kiosk";
+import { PetStore } from "./pets";
 import { ScheduleStore } from "./schedule";
 import { bool, fail, idList, InputError, int, newId, newSessionToken, ok, sha256Hex, text, type Body, type Result } from "./validate";
 
@@ -51,6 +52,7 @@ export class ClassroomDO extends DurableObject<Env> {
   private diary: DiaryStore;
   private kiosk: KioskStore;
   private checkins: CheckinStore;
+  private pets: PetStore;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -86,6 +88,7 @@ export class ClassroomDO extends DurableObject<Env> {
     this.diary = new DiaryStore(this.sql, ctx.storage, lessonsOnFrom((monday) => this.schedule.week(monday)));
     this.kiosk = new KioskStore(this.sql, ctx.storage);
     this.checkins = new CheckinStore(this.sql);
+    this.pets = new PetStore(this.sql);
   }
 
   /* ---------- 登入與工作階段 ---------- */
@@ -187,6 +190,8 @@ export class ClassroomDO extends DurableObject<Env> {
     if (!studentId) return { status: 401, json: JSON.stringify({ error: "請先點自己的名字登入" }) };
     if (route === "GET me") return reply(() => ok(this.studentView(device, studentId)));
     if (route === "POST checkin") return reply(() => this.checkins.checkin(studentId, device.id));
+    if (route === "POST pet") return reply(() => this.pets.choose(studentId, body ?? {}));
+    if (route === "POST pet/name") return reply(() => this.pets.rename(studentId, body ?? {}));
     return { status: 404, json: JSON.stringify({ error: "找不到這個功能" }) };
   }
 
@@ -307,6 +312,12 @@ export class ClassroomDO extends DurableObject<Env> {
         return this.kiosk.deleteDevice(id);
       case "POST students/:id/cards":
         return this.kiosk.generateCards(id);
+      case "GET pets":
+        return ok(this.pets.screen());
+      case "PUT pet-settings":
+        return this.pets.setSettings(body);
+      case "DELETE students/:id/pet":
+        return this.pets.reset(id);
       case "GET checkin":
         return ok(this.checkins.view());
       case "POST checkin/:id":
@@ -644,6 +655,7 @@ export class ClassroomDO extends DurableObject<Env> {
       grants.set(`${g.reward_id}:${g.student_id}`, g.granted_at);
     }
     const withCards = this.kiosk.withCards();
+    const pets = this.pets.chosen();
     return this.sql
       .exec<{ id: string; display_name: string; home_class: string; homeroom_teacher: string; active: number }>(
         "SELECT id, display_name, home_class, homeroom_teacher, active FROM students ORDER BY created_at, rowid",
@@ -660,6 +672,7 @@ export class ClassroomDO extends DurableObject<Env> {
           active: !!r.active,
           total,
           hasCards: withCards.has(r.id),
+          pet: pets.get(r.id) ?? null,
           rewards: rewards.map((w) => ({
             rewardId: w.id,
             unlocked: total >= w.threshold,
@@ -690,6 +703,7 @@ export class ClassroomDO extends DurableObject<Env> {
       if (active.has(m.group_id)) memberships.set(m.student_id, [...(memberships.get(m.student_id) ?? []), m.group_id]);
     }
     const withCards = this.kiosk.withCards();
+    const pets = new Map(this.pets.screen().map((p) => [p.id, { species: p.species, stage: p.stage, mood: p.mood }]));
     const students = this.sql
       .exec<{ id: string; display_name: string }>("SELECT id, display_name FROM students WHERE active = 1 ORDER BY created_at, rowid")
       .toArray()
@@ -698,6 +712,7 @@ export class ClassroomDO extends DurableObject<Env> {
         displayName: s.display_name,
         groupIds: (memberships.get(s.id) ?? []).sort((a, b) => (colors.get(a) ?? 0) - (colors.get(b) ?? 0)),
         ready: withCards.has(s.id),
+        pet: pets.get(s.id) ?? null,
       }));
     return { title: this.publicTitle(), mode: device.mode, groups, students };
   }
@@ -728,6 +743,7 @@ export class ClassroomDO extends DurableObject<Env> {
         .map((w) => ({ id: w.id, title: w.title, threshold: w.threshold, unlocked: total >= w.threshold, granted: granted.has(w.id) })),
       diary: this.diary.forStudent(studentId).map((d) => ({ ...d, color: colors.get(d.groupId) ?? -1 })),
       checkin: this.checkins.forStudent(studentId),
+      pet: this.pets.view(studentId),
     };
   }
 
@@ -769,6 +785,7 @@ export class ClassroomDO extends DurableObject<Env> {
       agentKeys: this.board.agentKeys(),
       devices: this.kiosk.devices(),
       checkin: this.checkins.view(),
+      petSettings: this.pets.settings(),
       periods: this.schedule.periods(),
       slots: this.schedule.slots(),
     };

@@ -4,9 +4,10 @@ import { ApiError, request } from "./api";
 import type { Act } from "./App";
 import { cardName, CardPicture } from "./cards";
 import { Dialog } from "./Dialog";
+import { speciesName } from "../shared/pet";
 import { paperAt } from "./palette";
 
-type Draft = { id?: string; displayName: string; homeClass: string; homeroomTeacher: string; groupIds: string[] };
+type Draft = { id?: string; displayName: string; homeClass: string; homeroomTeacher: string; groupIds: string[]; resetPet?: boolean };
 const empty: Draft = { displayName: "", homeClass: "", homeroomTeacher: "", groupIds: [] };
 
 export function StudentsPanel({ state, act }: { state: ClassState; act: Act }) {
@@ -77,6 +78,7 @@ export function StudentsPanel({ state, act }: { state: ClassState; act: Act }) {
                   {s.groupIds.length > 0 && `｜${s.groupIds.map(groupName).join("、")}`}
                   {!s.active && "｜已停用"}
                   {s.active && !s.hasCards && "｜還沒有圖卡密碼"}
+                  {s.pet && `｜寵物：${s.pet.name}（${speciesName(s.pet.species)}）`}
                 </span>
               </div>
               <div class="row-actions">
@@ -198,6 +200,42 @@ export function StudentsPanel({ state, act }: { state: ClassState; act: Act }) {
                   ))}
               </div>
             </fieldset>
+            {draft.id && state.students.find((s) => s.id === draft.id)?.pet && (
+              <fieldset class="field pet-reset">
+                <legend>寵物</legend>
+                {draft.resetPet ? (
+                  <>
+                  <p class="meta">重設後寵物和名字都會清掉，學生下次登入要重新選一隻（成長看累積分，分數不會少）。</p>
+                  <div class="form-actions spread">
+                    <button type="button" class="btn" onClick={() => setDraft({ ...draft, resetPet: false })}>
+                      取消
+                    </button>
+                    <button
+                      type="button"
+                      class="btn danger"
+                      onClick={async () => {
+                        if (await act(() => request("DELETE", `students/${draft.id}/pet`), `已重設 ${draft.displayName} 的寵物`)) setDraft({ ...draft, resetPet: false });
+                      }}
+                    >
+                      確定重設寵物
+                    </button>
+                  </div>
+                  </>
+                ) : (
+                  <div class="form-actions spread">
+                    <p class="meta">
+                      {(() => {
+                        const pet = state.students.find((s) => s.id === draft.id)!.pet!;
+                        return `${pet.name}（${speciesName(pet.species)}）`;
+                      })()}
+                    </p>
+                    <button type="button" class="btn quiet" onClick={() => setDraft({ ...draft, resetPet: true })}>
+                      重設寵物
+                    </button>
+                  </div>
+                )}
+              </fieldset>
+            )}
             <div class="form-actions">
               <button type="submit" class="btn primary">
                 {draft.id ? "儲存" : "新增"}

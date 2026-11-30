@@ -899,6 +899,9 @@ textarea.grow { field-sizing: content; width: 100%; min-block-size: 3lh; max-blo
   box-shadow: var(--shadow-pin);
 }
 .avatar.big { width: 84px; font-size: 2.7rem; }
+/* 有寵物的頭像：寵物畫在色紙圓上，略為放大填滿 */
+.avatar.has-pet { overflow: hidden; }
+.avatar.has-pet .pet-pic { width: 100%; height: 100%; }
 
 .kiosk-ask { font-family: var(--display); font-size: clamp(1.3rem, 3.4vw, 1.6rem); margin: 0; }
 .slots { list-style: none; margin: 0; padding: 0; display: flex; gap: 12px; }
@@ -1069,3 +1072,93 @@ textarea.grow { field-sizing: content; width: 100%; min-block-size: 3lh; max-blo
 }
 .checkin-done svg { width: 28px; height: 28px; flex: none; }
 .checkin-cta .kiosk-msg:empty { display: none; }
+
+/* ---------- 寵物 ---------- */
+.pet-pic { display: block; width: 100%; height: auto; }
+/* 學生頁：寵物在左、名字與狀態在右；點寵物會跳一下並說一句話 */
+.pet-card {
+  position: relative; display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr); gap: 8px 20px; align-items: center;
+  padding: 24px clamp(16px, 4vw, 28px) 20px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow);
+}
+/* 釘在布告欄上的紙：左上角一枚絨布色圖釘（不用組別色，寵物不屬於哪一組） */
+.pet-card .card-pin { --pin: var(--felt); position: absolute; top: 10px; left: 14px; width: 18px; height: 18px; }
+.pet-stage { position: relative; display: block; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation; border-radius: var(--r); }
+.pet-body { display: block; transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .pet-body.patted { animation: pet-hop 0.6s var(--ease-out); }
+}
+@keyframes pet-hop {
+  0% { transform: none; }
+  30% { transform: translateY(-14%) scale(1.04, 0.96); }
+  55% { transform: translateY(0) scale(1.06, 0.92); }
+  75% { transform: translateY(-4%); }
+  100% { transform: none; }
+}
+/* 說的話：在寵物頭上（卡片裡面），一個朝下的小尖角指向寵物 */
+.pet-said {
+  position: absolute; left: 50%; top: 0; translate: -50% 0; white-space: nowrap;
+  padding: 4px 12px; border-radius: 12px; background: #ffffff; color: #1d2a30; box-shadow: var(--shadow);
+  font-family: var(--display); font-size: 1.15rem; pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pet-said { animation: pet-said 2.4s var(--ease-out) both; }
+}
+.pet-said::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #ffffff; }
+@keyframes pet-said { 0% { opacity: 0; translate: -50% 20%; } 12% { opacity: 1; translate: -50% 0; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.pet-info { display: grid; gap: 8px; min-width: 0; justify-items: start; }
+.pet-name-row { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.kiosk .pet-name-row h2 { overflow-wrap: anywhere; }
+.pet-stage-line { margin: 0; font-size: 1.15rem; line-height: 1.5; }
+.pet-stage-line b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+/* 心情的形狀各不相同：開心是實心黃、平靜是墨色實線框、想你了是桃粉虛線框 */
+.pet-mood { margin: 0; padding: 2px 12px; border-radius: var(--r-tag); border: 2px solid var(--ink); font-weight: 700; font-size: 1rem; }
+.pet-mood.happy { background: var(--paper-sun); border-color: var(--paper-sun); color: var(--on-sun); }
+.pet-mood.miss { border-style: dashed; border-color: var(--paper-peach); color: color-mix(in srgb, var(--paper-peach) 70%, var(--ink)); }
+@media (max-width: 420px) { .pet-card { grid-template-columns: 7.5rem minmax(0, 1fr); gap: 8px 14px; } }
+
+/* 第一次選寵物 */
+.pet-card.choosing { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.pet-species { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; border: 0; min-width: 0; }
+@media (max-width: 520px) { .pet-species { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pet-option {
+  position: relative; display: grid; gap: 4px; justify-items: center; padding: 12px 8px 10px; border-radius: var(--r); cursor: pointer;
+  border: 2px solid #e6e0d2; background: #ffffff; color: #1d2a30; font-weight: 700; font-size: 1.1rem; box-shadow: var(--shadow);
+}
+.pet-option .pet-pic { width: min(80%, 7rem); }
+.pet-option input { position: absolute; opacity: 0; pointer-events: none; }
+.pet-option:has(:checked) { border: 3px solid var(--felt); box-shadow: var(--shadow-lift); }
+.pet-option:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pet-name-form { display: grid; gap: 8px; }
+.pet-name-form > label { font-weight: 700; font-size: 1.1rem; }
+.pet-name-form .meta { margin: 0; }
+.pet-name-form .kiosk-msg:empty { display: none; }
+
+/* 大螢幕：這一節那一組的寵物，放在鐘面下方；加分時跳一下 */
+.stage.with-pets .stage-inner { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.stage.with-pets .dial { --d: min(40cqh, 30cqw); }
+.stage.with-pets .stage-time, .stage.with-pets .stage-done { font-size: min(10cqw, 18cqh); }
+.stage.with-pets .stage-time.long { font-size: min(7cqw, 14cqh); }
+.stage.bell.with-pets .dial { --d: min(34cqh, 26cqw); }
+.stage-pets { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6cqh 2.4cqw; }
+/* 寵物的寬度由大螢幕依舞台實際大小與隻數算好（--pet-w） */
+.stage-pets li { display: grid; justify-items: center; gap: 2px; transform-origin: 50% 100%; width: var(--pet-w, 5rem); }
+/* 只有寵物、沒在計時：拿掉空鐘面，寵物放大 */
+.stage.pets-only .stage-body { display: none; }
+.stage.pets-only .stage-inner { grid-template-rows: auto minmax(0, 1fr) auto; }
+.stage.pets-only .stage-pets { align-content: center; gap: 3cqh 3cqw; }
+.stage.pets-only .stage-label { color: var(--felt-ink); }
+.stage.many-pets .dial { --d: min(30cqh, 22cqw); }
+.stage.many-pets .stage-time, .stage.many-pets .stage-done { font-size: min(9cqw, 14cqh); }
+.stage.pets-only .stage-pet-name { font-size: clamp(1.1rem, min(2.6cqw, 4.2cqh), 2.4rem); }
+.stage-pets .stage-pet-name { font-size: max(1.1rem, min(2cqw, 3.2cqh)); }
+.stage-pet-name { font-family: var(--display); color: var(--felt-ink); font-size: clamp(0.95rem, min(2cqw, 3.2cqh), 1.7rem); line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .stage-pets li.hop { animation: pet-hop 0.7s var(--ease-out) 2; }
+}
+
+/* 設定頁的寵物門檻 */
+.pet-thresholds { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.pet-threshold { display: inline-flex; gap: 8px; align-items: center; font-weight: 600 !important; }
+.pet-threshold input { width: 6.5rem; }
+.pet-settings .field-error { margin: 0 0 8px; }
+.pet-reset .form-actions .meta { flex: 1 1 14rem; margin: 0; }

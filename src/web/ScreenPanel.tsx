@@ -2,20 +2,40 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { bellAt, bellChimes, bellKey, type Bell as BellState, type BellLesson } from "../shared/bell";
 import { atClock, formatClock, formatRemaining, parseClock, parseMinutes, remainingFraction, remainingMs, TIMER_MAX_MINUTES } from "../shared/clock";
 import { chimeDue, pauseRun, restartRun, resumeRun, runView, startRun, type Run } from "../shared/timer";
-import { LIMITS, type CheckinView, type ClassState, type WeekView } from "../shared/types";
+import { LIMITS, type CheckinView, type ClassState, type ScreenPet, type WeekView } from "../shared/types";
 import { localDate, mondayOf, weekdayOf } from "../shared/week";
 import { ApiError, request } from "./api";
 import { playChime, readMuted, unlockChime, writeMuted } from "./chime";
 import { paperAt } from "./palette";
+import { PetPicture } from "./pets";
 import { Bell, BellOff, Expand, Pause, Play, Restart, Shrink, Stop } from "./icons";
 
 // 大螢幕：投影用的計時畫面。只有計時與組別、科目；學生資料只有開放簽到時「已簽到的顯示名」，不放分數，也不列誰還沒來。
+// 寵物：只放寵物和寵物的名字（不放學生名字與分數），加分時跳一下。
 // 兩種模式：計時（自訂分鐘或倒數到時刻），以及依課表（讀本週課表，自動倒數下課與上課，判斷在 src/shared/bell.ts）。
 // 計時以結束時刻為準（endAt），每次重畫都用裝置時鐘重新算，背景分頁回來也不會飄。
 // 狀態轉移（暫停、繼續、重來、何時響）在 src/shared/timer.ts，有測試。
 
 const PRESETS = [1, 3, 5, 10, 15, 20, 30];
 const TICKS = Array.from({ length: 12 }, (_, i) => i * 30);
+
+// 寵物在舞台上的寬度：試每一種欄數，取「寬度放得下、高度也放得下」裡最大的那個。
+// share 是寵物這一塊可以用舞台高度的幾成；名字高度另外扣掉。最小 48px、最大 224px
+function petLayout(n: number, stage: { w: number; h: number }, share: number, big: boolean): number {
+  if (!n || !stage.w || !stage.h) return 80;
+  const W = stage.w * 0.88;
+  const H = stage.h * share;
+  const gapX = stage.w * (big ? 0.03 : 0.024);
+  const gapY = stage.h * (big ? 0.03 : 0.006);
+  const name = Math.max(17.6, Math.min(stage.w * (big ? 0.026 : 0.02), stage.h * (big ? 0.042 : 0.032))) * 1.3 + 2;
+  let best = 0;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const w = Math.min((W - (cols - 1) * gapX) / cols, (H - (rows - 1) * gapY) / rows - name);
+    best = Math.max(best, w);
+  }
+  return Math.round(Math.min(224, Math.max(48, best)));
+}
 
 // 毫秒時間 → 「08:52」（這台裝置的時區）
 function clockOf(ms: number): string {
@@ -67,6 +87,11 @@ export function ScreenPanel({ hidden, state }: { hidden: boolean; state: ClassSt
   const [full, setFull] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const [checkin, setCheckin] = useState<CheckinView>(state.checkin);
+  const [pets, setPets] = useState<ScreenPet[]>([]);
+  const [petGroup, setPetGroup] = useState("auto");
+  const [hops, setHops] = useState<Set<string>>(new Set());
+  const lastTotals = useRef<Map<string, number> | null>(null);
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
   const [checkinError, setCheckinError] = useState("");
   const chimedFor = useRef<number | null>(null);
   const mutedRef = useRef(muted);
@@ -184,6 +209,34 @@ export function ScreenPanel({ hidden, state }: { hidden: boolean; state: ClassSt
     };
   }, [hidden, checkinOpen]);
 
+  // 寵物：分頁開著時每 20 秒讀一次；累積分變多的寵物跳一下（第一次讀不跳）
+  useEffect(() => {
+    if (hidden) return;
+    let live = true;
+    const load = () =>
+      request<ScreenPet[]>("GET", "pets")
+        .then((list) => {
+          if (!live) return;
+          const prev = lastTotals.current;
+          const up = prev ? list.filter((p) => p.total > (prev.get(p.id) ?? p.total)).map((p) => p.id) : [];
+          lastTotals.current = new Map(list.map((p) => [p.id, p.total]));
+          setPets(list);
+          if (up.length) setHops(new Set(up));
+        })
+        .catch(() => {});
+    void load();
+    const id = setInterval(load, 20_000);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+  }, [hidden, state]);
+  useEffect(() => {
+    if (!hops.size) return;
+    const t = setTimeout(() => setHops(new Set()), 1400);
+    return () => clearTimeout(t);
+  }, [hops]);
+
   async function checkinAction(path: string, body?: unknown, said?: string) {
     setCheckinError("");
     try {
@@ -194,6 +247,15 @@ export function ScreenPanel({ hidden, state }: { hidden: boolean; state: ClassSt
       setCheckinError(err instanceof ApiError ? err.message : "連線出了問題，請稍後再試");
     }
   }
+
+  // 舞台的實際大小（寵物要依它排版）
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setStageSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     const onChange = () => setFull(!!stageRef.current && document.fullscreenElement === stageRef.current);
@@ -311,8 +373,17 @@ export function ScreenPanel({ hidden, state }: { hidden: boolean; state: ClassSt
   const lessonText = lesson ? [groupName(lesson.groupId), lesson.subject].filter((x, i, a) => x && a.indexOf(x) === i).join("・") : "";
   // 沒在計時、只開放簽到時：舞台讓給簽到名牌，不放空鐘面
   const checkinOnly = checkinOpen && idle;
-  const stageClass = ["stage", checkinOpen && "checking", checkinOnly && "checkin-only", !scheduling && done && "done", !scheduling && run?.paused != null && "paused", idle && "idle", scheduling && "bell"].filter(Boolean).join(" ");
-  const label = checkinOnly ? "簽到" : bell ? bellLabel(bell, known) : run ? run.label : "還沒開始計時";
+  // 寵物：依課表時跟著這一節（或下一節）的組別；也可以指定一組或不顯示。開放簽到時先讓給簽到名牌
+  const lessonGroup = scheduling && lesson && !lesson.cancelled ? lesson.groupId : null;
+  const petGroupId = petGroup === "auto" ? lessonGroup : petGroup || null;
+  const shownPets = petGroupId ? pets.filter((p) => p.groupIds.includes(petGroupId)) : [];
+  const showPets = !checkinOpen && shownPets.length > 0;
+  // 沒在計時時，舞台讓給寵物，不放空鐘面；計時中寵物多時鐘面縮小，讓寵物名字讀得到
+  const petsOnly = showPets && idle;
+  const manyPets = showPets && !petsOnly && shownPets.length > 8;
+  const petWidth = petLayout(shownPets.length, stageSize, petsOnly ? 0.66 : manyPets ? 0.34 : 0.22, petsOnly);
+  const stageClass = ["stage", checkinOpen && "checking", checkinOnly && "checkin-only", showPets && "with-pets", petsOnly && "pets-only", manyPets && "many-pets", !scheduling && done && "done", !scheduling && run?.paused != null && "paused", idle && "idle", scheduling && "bell"].filter(Boolean).join(" ");
+  const label = checkinOnly ? "簽到" : petsOnly ? `${groupName(petGroupId)}的寵物` : bell ? bellLabel(bell, known) : run ? run.label : "還沒開始計時";
 
   return (
     <section aria-labelledby="screen-title" class="screen" hidden={hidden}>
@@ -400,6 +471,39 @@ export function ScreenPanel({ hidden, state }: { hidden: boolean; state: ClassSt
                 )}
               </>
             )}
+          </div>
+
+          <div class="card setup-block">
+            <h3>寵物</h3>
+            <div class="field">
+              <label for="sc-pets">舞台上顯示哪一組的寵物</label>
+              <select id="sc-pets" value={petGroup} onChange={(e) => setPetGroup(e.currentTarget.value)}>
+                <option value="auto">依課表（這一節的組）</option>
+                {state.groups
+                  .filter((g) => g.active)
+                  .map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                <option value="">不顯示</option>
+              </select>
+            </div>
+            <p class="meta phrases">
+              {petGroup === "auto" && !scheduling ? (
+                <>
+                  <span>按「依課表自動倒數」後，</span>
+                  <span>會顯示這一節那一組的寵物。</span>
+                </>
+              ) : petGroupId && !shownPets.length ? (
+                <span>這一組還沒有人選寵物。</span>
+              ) : (
+                <>
+                  <span>只顯示寵物和寵物的名字，</span>
+                  <span>加分時寵物會跳一下。</span>
+                </>
+              )}
+            </p>
           </div>
 
           <form
@@ -551,6 +655,20 @@ export function ScreenPanel({ hidden, state }: { hidden: boolean; state: ClassSt
                 </div>
               )}
             </div>
+            {showPets && (
+              <ul
+                class="stage-pets"
+                aria-label={`${groupName(petGroupId)}的寵物`}
+                style={{ "--pet-w": `${petWidth}px` }}
+              >
+                {shownPets.map((p) => (
+                  <li key={p.id} class={hops.has(p.id) ? "hop" : ""}>
+                    <PetPicture species={p.species} stage={p.stage} mood={p.mood} />
+                    <span class="stage-pet-name">{p.name}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {checkinOpen && (
               <div class="stage-checkin">
                 <p class="stage-checkin-head">
