@@ -96,7 +96,8 @@ export interface KioskRoster {
   title: string;
   mode: DeviceMode;
   groups: { id: string; name: string; color: number }[];
-  students: { id: string; displayName: string; groupIds: string[]; ready: boolean }[];
+  // pet：選人頁的頭像用寵物（還沒選是 null，退回名字第一個字）
+  students: { id: string; displayName: string; groupIds: string[]; ready: boolean; pet: { species: Species; stage: Stage; mood: Mood } | null }[];
 }
 
 // 學生登入後看到的自己：分數、獎勵進度、所屬組最近一次已發送的聯絡簿與給自己的加註

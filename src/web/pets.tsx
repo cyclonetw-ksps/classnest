@@ -36,8 +36,8 @@ function Ears({ species, cx, top, r }: { species: Species; cx: number; top: numb
       <>
         {[-1, 1].map((d) => (
           <g key={d}>
-            <ellipse cx={cx + d * r * 0.35} cy={top - r * 0.35} rx={w * 0.42} ry={r * 0.75} fill={c.body} {...line} />
-            <ellipse cx={cx + d * r * 0.35} cy={top - r * 0.3} rx={w * 0.18} ry={r * 0.5} fill={c.accent} />
+            <ellipse cx={cx + d * r * 0.35} cy={top - r * 0.2} rx={w * 0.42} ry={r * 0.62} fill={c.body} {...line} />
+            <ellipse cx={cx + d * r * 0.35} cy={top - r * 0.15} rx={w * 0.18} ry={r * 0.4} fill={c.accent} />
           </g>
         ))}
       </>
@@ -86,8 +86,8 @@ function Face({ mood, cx, cy, r }: { mood: Mood; cx: number; cy: number; r: numb
       {eyes}
       {mood !== "miss" && (
         <>
-          <ellipse cx={cx - ex - 4} cy={ey + 9} rx="4" ry="2.4" fill="#f28c8c" opacity="0.7" />
-          <ellipse cx={cx + ex + 4} cy={ey + 9} rx="4" ry="2.4" fill="#f28c8c" opacity="0.7" />
+          <ellipse cx={cx - ex - 4} cy={ey + 9} rx="4" ry="2.4" fill="#f5a99b" />
+          <ellipse cx={cx + ex + 4} cy={ey + 9} rx="4" ry="2.4" fill="#f5a99b" />
         </>
       )}
       {mouth}
@@ -100,21 +100,20 @@ function Placeholder({ species, stage, mood }: { species: Species; stage: Stage;
   if (stage === 0)
     return (
       <>
-        <ellipse cx="50" cy="90" rx="22" ry="4" fill={INK} opacity="0.12" />
-        <path d="M50 18c15 0 26 22 26 42c0 17-12 28-26 28s-26-11-26-28c0-20 11-42 26-42z" fill="#fffdf7" {...line} />
-        <circle cx="40" cy="48" r="6" fill={c.body} />
-        <circle cx="60" cy="38" r="4.5" fill={c.accent} />
-        <circle cx="58" cy="66" r="7" fill={c.body} />
-        <circle cx="38" cy="72" r="3.5" fill={c.accent} />
-        {mood === "happy" && <path d="M50 18l-5 9 6 5-4 8" fill="none" {...line} stroke-width="2" />}
+        {/* 蛋比幼年小：高約 44，底部和孵出來的身體對齊 */}
+        <path d="M50 48c10 0 17 14 17 27c0 10-7.5 17-17 17s-17-7-17-17c0-13 7-27 17-27z" fill="#fffdf7" {...line} />
+        <circle cx="44" cy="66" r="4" fill={c.body} />
+        <circle cx="56" cy="60" r="3" fill={c.accent} />
+        <circle cx="55" cy="80" r="4.5" fill={c.body} />
+        <circle cx="42" cy="83" r="2.5" fill={c.accent} />
+        {mood === "happy" && <path d="M50 48l-3.5 6 4 3.5-3 5.5" fill="none" {...line} stroke-width="2" />}
       </>
     );
   // 孵出來：越大身體越大；少年多一條尾巴，成年再多一條圍巾
-  const r = [0, 23, 28, 32][stage];
+  const r = [0, 25, 29, 32][stage];
   const cy = 92 - r * 1.05;
   return (
     <>
-      <ellipse cx="50" cy="93" rx={r * 1.05} ry="4" fill={INK} opacity="0.12" />
       {stage >= 2 &&
         (species === "dragon" ? (
           <path d={`M${50 + r * 0.8} ${cy + r * 0.5} q${r * 0.9} 0 ${r * 0.9} ${-r * 0.8} l6 6`} fill="none" stroke={c.body} stroke-width="7" stroke-linecap="round" />

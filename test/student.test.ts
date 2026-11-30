@@ -74,7 +74,7 @@ describe("學生平板", () => {
     const ids = roster.students.map((s) => s.id);
     expect(ids).toEqual(expect.arrayContaining([s1.id, s2.id, nocards.id]));
     expect(ids).not.toContain(gone.id);
-    expect(roster.students.find((s) => s.id === s1.id)).toEqual({ id: s1.id, displayName: "登入小明", groupIds: [g1.id], ready: true });
+    expect(roster.students.find((s) => s.id === s1.id)).toEqual({ id: s1.id, displayName: "登入小明", groupIds: [g1.id], ready: true, pet: null });
     expect(roster.students.find((s) => s.id === nocards.id)!.ready).toBe(false);
     const raw = JSON.stringify(roster);
     expect(raw).not.toContain("三年二班");

@@ -21,11 +21,11 @@ const paperStyle = (color: number) => {
   return { "--paper": p?.hue ?? "var(--line-strong)", "--on-paper": p?.ink ?? "var(--ink)" };
 };
 
-// 寵物出來之前的頭像：名字第一個字，放在第一個所屬組別色紙的圓上
-function Avatar({ name, color, size }: { name: string; color: number; size?: "big" }) {
+// 頭像：有寵物就是寵物，還沒選就是名字第一個字；都放在第一個所屬組別色紙的圓上
+function Avatar({ name, color, size, pet }: { name: string; color: number; size?: "big"; pet?: Kid["pet"] }) {
   return (
-    <span class={`avatar${size ? ` ${size}` : ""}`} style={paperStyle(color)} aria-hidden="true">
-      {Array.from(name)[0] ?? ""}
+    <span class={`avatar${size ? ` ${size}` : ""}${pet ? " has-pet" : ""}`} style={paperStyle(color)} aria-hidden="true">
+      {pet ? <PetPicture species={pet.species} stage={pet.stage} mood={pet.mood} /> : (Array.from(name)[0] ?? "")}
     </span>
   );
 }
@@ -147,7 +147,7 @@ function Picker({ roster, onLogin }: { roster: KioskRoster; onLogin: () => void 
                 {kids.map((s) => (
                   <li key={s.id}>
                     <button class={`kid${s.ready ? "" : " not-ready"}`} disabled={!s.ready} onClick={() => setKid(s)}>
-                      <Avatar name={s.displayName} color={colorOf(s)} />
+                      <Avatar name={s.displayName} color={colorOf(s)} pet={s.pet} />
                       <span class="kid-name">{s.displayName}</span>
                       {!s.ready && (
                         <span class="kid-note">
@@ -220,7 +220,7 @@ function CardLogin({ kid, color, onBack, onLogin }: { kid: Kid; color: number; o
     <section class="kiosk-step" aria-labelledby="k-cards">
       <div class="kiosk-head">
         <div class="kiosk-me">
-          <Avatar name={kid.displayName} color={color} />
+          <Avatar name={kid.displayName} color={color} pet={kid.pet} />
           <h2 id="k-cards">{kid.displayName}</h2>
         </div>
         <button class="btn" onClick={onBack}>
@@ -513,7 +513,7 @@ function MePage({ me, onSignOut, onReload }: { me: StudentView; onSignOut: () =>
         <section class="me-card" style={{ ...paperStyle(me.color), "--pin": me.color < 0 ? "var(--paper-red)" : paperAt(me.color).hue }} aria-labelledby="me-name">
           <span class="pin drop me-pin" aria-hidden="true" />
           <div class="me-who">
-            <Avatar name={me.displayName} color={me.color} size="big" />
+            <Avatar name={me.displayName} color={me.color} size="big" pet={me.pet} />
             <h2 id="me-name">嗨，{me.displayName}</h2>
           </div>
           <p class="me-total">

@@ -703,6 +703,7 @@ export class ClassroomDO extends DurableObject<Env> {
       if (active.has(m.group_id)) memberships.set(m.student_id, [...(memberships.get(m.student_id) ?? []), m.group_id]);
     }
     const withCards = this.kiosk.withCards();
+    const pets = new Map(this.pets.screen().map((p) => [p.id, { species: p.species, stage: p.stage, mood: p.mood }]));
     const students = this.sql
       .exec<{ id: string; display_name: string }>("SELECT id, display_name FROM students WHERE active = 1 ORDER BY created_at, rowid")
       .toArray()
@@ -711,6 +712,7 @@ export class ClassroomDO extends DurableObject<Env> {
         displayName: s.display_name,
         groupIds: (memberships.get(s.id) ?? []).sort((a, b) => (colors.get(a) ?? 0) - (colors.get(b) ?? 0)),
         ready: withCards.has(s.id),
+        pet: pets.get(s.id) ?? null,
       }));
     return { title: this.publicTitle(), mode: device.mode, groups, students };
   }

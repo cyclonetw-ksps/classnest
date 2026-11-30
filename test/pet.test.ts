@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ClassState, Group, Reason, ScreenPet, Student, StudentView } from "../src/shared/types";
+import type { ClassState, Group, KioskRoster, Reason, ScreenPet, Student, StudentView } from "../src/shared/types";
 import { api, both, call, enroll, FIRST_TEACHER, login, mcp, ok, state, studentLogin } from "./helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -132,6 +132,16 @@ describe("寵物", () => {
     expect(JSON.stringify(pets)).not.toContain("大螢幕上的");
     await ok(api(c, "PATCH", `/api/students/${a.s.id}`, { active: false }));
     expect((await ok(api<ScreenPet[]>(c, "GET", "/api/pets"))).some((p) => p.id === a.s.id)).toBe(false);
+  });
+
+  it("選人頁的名單帶寵物的樣子（種類、階段、心情），沒選的是 null", async () => {
+    const a = await kid("名單上的");
+    const b = await kid("名單上沒選的");
+    await ok(choose(a.cookie, { species: "rabbit", name: "名單兔" }));
+    const roster = await ok(api<KioskRoster>(a.device, "GET", "/api/student/roster"));
+    expect(roster.students.find((s) => s.id === a.s.id)!.pet).toEqual({ species: "rabbit", stage: 0, mood: "miss" });
+    expect(roster.students.find((s) => s.id === b.s.id)!.pet).toBeNull();
+    expect(JSON.stringify(roster)).not.toContain("名單兔");
   });
 
   it("學生與學生平板的憑證不能用老師的寵物 API；沒登入的學生不能選", async () => {

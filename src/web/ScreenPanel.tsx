@@ -626,7 +626,16 @@ export function ScreenPanel({ hidden, state }: { hidden: boolean; state: ClassSt
               )}
             </div>
             {showPets && (
-              <ul class="stage-pets" aria-label={`${groupName(petGroupId)}的寵物`}>
+              <ul
+                class="stage-pets"
+                aria-label={`${groupName(petGroupId)}的寵物`}
+                style={(() => {
+                  // 依隻數排成幾欄幾列，寵物大小跟著縮放，不會撐出舞台
+                  const n = shownPets.length;
+                  const cols = petsOnly ? Math.min(n, Math.ceil(Math.sqrt(n * 2.4))) : Math.min(n, 10);
+                  return { "--cols": String(cols), "--rows": String(Math.ceil(n / cols)) };
+                })()}
+              >
                 {shownPets.map((p) => (
                   <li key={p.id} class={hops.has(p.id) ? "hop" : ""}>
                     <PetPicture species={p.species} stage={p.stage} mood={p.mood} />
