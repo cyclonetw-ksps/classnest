@@ -9,6 +9,7 @@
 - `src/worker/schedule.ts`：課表（節次、固定週課表、每週各節的內容、作業、要帶的東西、換課與停課），資料在同一個 Durable Object；週以週一的 `YYYY-MM-DD` 代表，日期計算在 `src/shared/week.ts`。
 - `src/worker/kiosk.ts`：學生平板與圖卡密碼登入。老師在某台平板按「設成學生平板」後，那台拿到學生平板憑證（cookie `cn_device`，只存雜湊），同時登出那台的老師；只有學生平板能讀選人名單（`GET /api/student/roster`，只有組別與顯示名）與用圖卡登入（`POST /api/student/login`，9 選 3 依序，連錯 5 次停 5 分鐘）。學生登入憑證（cookie `cn_student`）要和登入時那台學生平板一起出示才有效，只能用 `/api/student/*`（`me`、`logout`）；老師 API 只認 `cn_session`（有測試擋）。學生頁只回自己的分數、獎勵與聯絡簿，不回其他學生的任何資料。學生資料與登入不開放給 agent。
 - `src/worker/checkin.ts`：簽到。老師 `POST /api/checkin/open`（預設 10 分鐘，開放中再按只延長）、`close`、`POST /api/checkins/:id/undo`；學生在學生平板登入後 `POST /api/student/checkin`，同一次開放只算一次。名單只有顯示名與時間，停用的學生不列；紀錄保留 30 天，開放與簽到時刪掉更舊的。不開放給 agent。
+- `src/worker/pets.ts`：寵物（每位學生一隻：種類與名字）。成長與心情不存，由分數算（規則是 `src/shared/pet.ts` 的純函式，門檻存在 `settings` 的 `pet_settings`）。學生 `POST /api/student/pet`（第一次選）、`POST /api/student/pet/name`（改名）；老師 `DELETE /api/students/:id/pet`（重設）、`PUT /api/pet-settings`、`GET /api/pets`（大螢幕用，沒有學生名字）。寵物圖：`src/web/pet-art.ts` 的清單有圖就用圖，沒有就畫 `src/web/pets.tsx` 的暫代圖。不開放給 agent。
 - `src/worker/diary.ts`：聯絡簿（一天一組一則，作業、要帶的東西、備註，草稿或已發送；個別學生加註），資料在同一個 Durable Object；從當天課表帶入建議與複製文字是 `src/shared/diary.ts` 的純函式。
 - 分享頁是 `/s/<分享代碼>`，資料來自 `POST /api/public/<代碼>`：只回分享的面板、已發送的聯絡簿（最近 5 個日期）與組別名稱，不回任何學生資料、個別加註，也不回是誰貼的或寫的（有測試擋）。
 - `src/web/`：Preact 前端，`vite build` 輸出到 `dist/`，由 Worker 靜態資源送出。

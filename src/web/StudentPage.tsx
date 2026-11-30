@@ -5,7 +5,9 @@ import { localDate, weekdayOf, WEEKDAY_NAMES } from "../shared/week";
 import { ApiError, request } from "./api";
 import { CardPicture, cardName } from "./cards";
 import { DiaryLines } from "./diary-lines";
-import { Check } from "./icons";
+import { Check, Pencil } from "./icons";
+import { MOOD_NAMES, PET_NAME_MAX, SPECIES, STAGES, speciesName, type Species } from "../shared/pet";
+import { PetPicture } from "./pets";
 import { paperAt } from "./palette";
 
 type Phase = "loading" | "device" | "roster" | "me" | "error";
@@ -333,6 +335,146 @@ function CheckinCard({ me, onSignOut, onReload }: { me: StudentView; onSignOut: 
   );
 }
 
+/* ---------- 寵物 ---------- */
+
+// 摸摸看：依心情換一句話
+const PAT_LINES = {
+  happy: ["好舒服～", "最喜歡你了！", "再摸一下！"],
+  calm: ["嗯～", "謝謝你來看我", "今天也一起加油"],
+  miss: ["好想你！", "你來看我了！", "陪我玩一下"],
+} as const;
+
+function PetChooser({ onReload }: { onReload: () => void }) {
+  const [species, setSpecies] = useState<Species | null>(null);
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <section class="pet-card choosing" aria-labelledby="pet-choose">
+      <h2 id="pet-choose">選一隻寵物陪你長大</h2>
+      <fieldset class="pet-species">
+        <legend class="visually-hidden">寵物種類</legend>
+        {SPECIES.map((sp) => (
+          <label key={sp.id} class="pet-option">
+            <input type="radio" name="pet-species" checked={species === sp.id} onChange={() => setSpecies(sp.id)} />
+            <PetPicture species={sp.id} stage={2} mood="happy" />
+            <span>{sp.name}</span>
+          </label>
+        ))}
+      </fieldset>
+      <form
+        class="pet-name-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!species) return setError("先點一隻寵物");
+          setBusy(true);
+          setError("");
+          try {
+            await request("POST", "student/pet", { species, name });
+            onReload();
+          } catch (err) {
+            setError(err instanceof ApiError ? err.message : "連不上伺服器，再試一次");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label for="pet-name">替牠取個名字</label>
+        <div class="inline-form">
+          <input id="pet-name" required maxLength={PET_NAME_MAX} value={name} onInput={(e) => setName(e.currentTarget.value)} autoComplete="off" />
+          <button class="btn primary" type="submit" disabled={busy}>
+            就是牠了
+          </button>
+        </div>
+        <p class="meta">
+          <span class="clause">選好就不能換種類，</span>
+          <span class="clause">想換請找老師。</span>
+        </p>
+        <p class="kiosk-msg error" role="status">
+          {error}
+        </p>
+      </form>
+    </section>
+  );
+}
+
+function PetCard({ pet, onReload }: { pet: NonNullable<StudentView["pet"]>; onReload: () => void }) {
+  const [said, setSaid] = useState<{ text: string; n: number } | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const kind = speciesName(pet.species);
+  const label = `${pet.name}（${kind}・${STAGES[pet.stage]}・${MOOD_NAMES[pet.mood]}）`;
+
+  function pat() {
+    const lines = PAT_LINES[pet.mood];
+    setSaid((prev) => ({ text: lines[Math.floor(Math.random() * lines.length)], n: (prev?.n ?? 0) + 1 }));
+  }
+
+  return (
+    <section class="pet-card" aria-labelledby="pet-name-title">
+      <button class="pet-stage" onClick={pat} aria-label={`摸摸 ${pet.name}`}>
+        <span key={said?.n ?? 0} class={`pet-body${said ? " patted" : ""}`}>
+          <PetPicture species={pet.species} stage={pet.stage} mood={pet.mood} label={label} />
+        </span>
+        {said && (
+          <span key={`s${said.n}`} class="pet-said" aria-hidden="true">
+            {said.text}
+          </span>
+        )}
+      </button>
+      <p class="visually-hidden" role="status">
+        {said?.text}
+      </p>
+      <div class="pet-info">
+        {renaming === null ? (
+          <div class="pet-name-row">
+            <h2 id="pet-name-title">{pet.name}</h2>
+            <button class="icon-btn" onClick={() => setRenaming(pet.name)} aria-label="改寵物的名字">
+              <Pencil />
+            </button>
+          </div>
+        ) : (
+          <form
+            class="inline-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setError("");
+              try {
+                await request("POST", "student/pet/name", { name: renaming });
+                setRenaming(null);
+                onReload();
+              } catch (err) {
+                setError(err instanceof ApiError ? err.message : "連不上伺服器，再試一次");
+              }
+            }}
+          >
+            <label for="pet-rename" class="visually-hidden">
+              寵物的新名字
+            </label>
+            <input id="pet-rename" required maxLength={PET_NAME_MAX} value={renaming} autoFocus onInput={(e) => setRenaming(e.currentTarget.value)} />
+            <button class="btn primary" type="submit">
+              好了
+            </button>
+            <button class="btn" type="button" onClick={() => setRenaming(null)}>
+              取消
+            </button>
+          </form>
+        )}
+        {error && <p class="kiosk-msg error">{error}</p>}
+        <p class="pet-stage-line">
+          {kind}・{STAGES[pet.stage]}
+        </p>
+        {pet.toNext !== null && (
+          <p class="pet-stage-line">
+            再 <b>{pet.toNext}</b> 分{pet.stage === 0 ? "孵出來" : "長大"}
+          </p>
+        )}
+        <p class={`pet-mood ${pet.mood}`}>{MOOD_NAMES[pet.mood]}</p>
+      </div>
+    </section>
+  );
+}
+
 function MePage({ me, onSignOut, onReload }: { me: StudentView; onSignOut: () => void; onReload: () => void }) {
   const shared = me.mode === "shared";
   // 共用平板：一陣子沒動就自動換人
@@ -367,6 +509,7 @@ function MePage({ me, onSignOut, onReload }: { me: StudentView; onSignOut: () =>
       </header>
       <main class="sheet me">
         <CheckinCard me={me} onSignOut={onSignOut} onReload={onReload} />
+        {me.pet ? <PetCard pet={me.pet} onReload={onReload} /> : <PetChooser onReload={onReload} />}
         <section class="me-card" style={{ ...paperStyle(me.color), "--pin": me.color < 0 ? "var(--paper-red)" : paperAt(me.color).hue }} aria-labelledby="me-name">
           <span class="pin drop me-pin" aria-hidden="true" />
           <div class="me-who">

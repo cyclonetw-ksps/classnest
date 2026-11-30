@@ -3,6 +3,7 @@ import { LIMITS, type ClassState } from "../shared/types";
 import { request } from "./api";
 import { AgentKeys } from "./AgentKeys";
 import { Devices } from "./Devices";
+import { PetSettingsForm } from "./PetSettings";
 import type { Act } from "./App";
 
 export function SettingsPanel({ state, act }: { state: ClassState; act: Act }) {
@@ -74,6 +75,8 @@ export function SettingsPanel({ state, act }: { state: ClassState; act: Act }) {
           </li>
         ))}
       </ul>
+
+      <PetSettingsForm state={state} act={act} />
 
       <Devices state={state} act={act} />
 
