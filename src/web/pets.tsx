@@ -97,7 +97,8 @@ function Face({ mood, cx, cy, r }: { mood: Mood; cx: number; cy: number; r: numb
   );
 }
 
-function Placeholder({ species, stage, mood }: { species: Species; stage: Stage; mood: Mood }) {
+// head：頭像用，只畫頭（身體、耳朵或角、臉），不畫尾巴、翅膀、圍巾和愛心，免得在圓框邊上被切一半
+function Placeholder({ species, stage, mood, head }: { species: Species; stage: Stage; mood: Mood; head?: boolean }) {
   const c = COLORS[species];
   if (stage === 0)
     return (
@@ -116,13 +117,13 @@ function Placeholder({ species, stage, mood }: { species: Species; stage: Stage;
   const cy = 92 - r * 1.05;
   return (
     <>
-      {stage >= 2 &&
+      {stage >= 2 && !head &&
         (species === "dragon" ? (
           <path d={`M${50 + r * 0.8} ${cy + r * 0.5} q${r * 0.9} 0 ${r * 0.9} ${-r * 0.8} l6 6`} fill="none" stroke={c.body} stroke-width="7" stroke-linecap="round" />
         ) : (
           <path d={`M${50 + r * 0.85} ${cy + r * 0.45} q${r * 0.6} -${r * 0.2} ${r * 0.55} -${r * 0.75}`} fill="none" stroke={species === "rabbit" ? c.belly : c.body} stroke-width={species === "rabbit" ? 9 : 6} stroke-linecap="round" />
         ))}
-      {species === "dragon" && stage >= 2 && (
+      {species === "dragon" && stage >= 2 && !head && (
         <>
           <path d={`M${50 - r * 0.7} ${cy - r * 0.1} l-${r * 0.6} -${r * 0.5} l${r * 0.15} ${r * 0.7} z`} fill={c.accent} {...line} />
           <path d={`M${50 + r * 0.7} ${cy - r * 0.1} l${r * 0.6} -${r * 0.5} l-${r * 0.15} ${r * 0.7} z`} fill={c.accent} {...line} />
@@ -131,9 +132,9 @@ function Placeholder({ species, stage, mood }: { species: Species; stage: Stage;
       <Ears species={species} cx={50} top={cy - r * 0.95} r={r} />
       <circle cx="50" cy={cy} r={r} fill={c.body} {...line} />
       <ellipse cx="50" cy={cy + r * 0.45} rx={r * 0.55} ry={r * 0.42} fill={c.belly} />
-      {stage === 3 && <path d={`M${50 - r * 0.62} ${cy + r * 0.72} q${r * 0.62} ${r * 0.32} ${r * 1.24} 0`} fill="none" stroke="#c23a24" stroke-width="5" stroke-linecap="round" />}
+      {stage === 3 && !head && <path d={`M${50 - r * 0.62} ${cy + r * 0.72} q${r * 0.62} ${r * 0.32} ${r * 1.24} 0`} fill="none" stroke="#c23a24" stroke-width="5" stroke-linecap="round" />}
       <Face mood={mood} cx={50} cy={cy - r * 0.05} r={r} />
-      {mood === "miss" && <path d={`M${50 + r + 4} ${cy - r - 2} c0 -4 6 -4 6 0 c0 -4 6 -4 6 0 c0 5 -6 8 -6 8 c0 0 -6 -3 -6 -8z`} fill="#ab3c6f" {...line} stroke-width="1.6" />}
+      {mood === "miss" && !head && <path d={`M${50 + r + 4} ${cy - r - 2} c0 -4 6 -4 6 0 c0 -4 6 -4 6 0 c0 5 -6 8 -6 8 c0 0 -6 -3 -6 -8z`} fill="#ab3c6f" {...line} stroke-width="1.6" />}
     </>
   );
 }
@@ -143,8 +144,9 @@ function headBox(species: Species, stage: Stage): string {
   if (stage === 0) return "25 45 50 50";
   const r = RADIUS[stage];
   const cy = 92 - r * 1.05;
-  const top = species === "rabbit" ? 1.85 : 1.5;
-  const size = r * (species === "rabbit" ? 2.95 : 2.7);
+  // 方框放進圓形頭像時四角會被切掉，所以要讓耳朵、角都在內切圓裡：兔耳最高，框要大一點
+  const top = species === "rabbit" ? 2.0 : 1.65;
+  const size = r * (species === "rabbit" ? 3.2 : 3.0);
   return `${50 - size / 2} ${cy - r * top} ${size} ${size}`;
 }
 
@@ -153,7 +155,7 @@ export function PetPicture({ species, stage, mood, label, framing = "full" }: { 
   if (src) return <img class={`pet-pic ${framing}`} src={src} alt={label ?? ""} />;
   return (
     <svg class={`pet-pic ${framing}`} viewBox={framing === "head" ? headBox(species, stage) : "0 0 100 100"} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : "true"} focusable="false">
-      <Placeholder species={species} stage={stage} mood={mood} />
+      <Placeholder species={species} stage={stage} mood={mood} head={framing === "head"} />
     </svg>
   );
 }
