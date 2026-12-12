@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ClassState, Group, KioskRoster, Reason, ScreenPet, Student, StudentView } from "../src/shared/types";
+import type { Group, KioskRoster, Reason, ScreenPet, Student, StudentView } from "../src/shared/types";
 import { api, both, call, enroll, FIRST_TEACHER, login, mcp, ok, state, studentLogin } from "./helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -162,5 +162,3 @@ describe("寵物", () => {
     expect(names.some((n: string) => /pet|寵物/.test(n))).toBe(false);
   });
 });
-
-export type _HasPetSettings = ClassState["petSettings"];
