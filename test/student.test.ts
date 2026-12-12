@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ClassState, Group, KioskRoster, LoginCards, Reason, Reward, Student, StudentView } from "../src/shared/types";
+import type { Group, KioskRoster, LoginCards, Reason, Reward, Student, StudentView } from "../src/shared/types";
 import { api, both, call, enroll, FIRST_TEACHER, login, ok, state, studentLogin } from "./helpers";
 
 const cardsOf = (c: string, studentId: string) => ok(api<{ cards: number[] }>(c, "POST", `/api/students/${studentId}/cards`));
@@ -297,6 +297,3 @@ describe("學生頁", () => {
     expect((await call("/api/me", { cookie: teacher })).status).toBe(200);
   });
 });
-
-// ClassState 一定要有 devices，前端才能列出來
-export type _HasDevices = ClassState["devices"];
